@@ -136,27 +136,30 @@ function subRow(s, me, reload) {
 async function orderPage(view) {
   const p = await get('/api/pricing');
   let cat = p.categories[0].key;
+  let wanted = null;                       // a package picked on the main site, for example "ai:Growth"
+  try { const w = sessionStorage.getItem('va_buy'); sessionStorage.removeItem('va_buy'); if (w) { const [wc, wp] = w.split(':'); const c = p.categories.find((x) => x.key === wc); if (c && c.plans.some((x) => x.name === wp)) { cat = wc; wanted = wp; } } } catch { /* ignore */ }
   const wrap = h('div', { class: 'stack' });
   const draw = () => {
     const c = p.categories.find((x) => x.key === cat);
     wrap.replaceChildren(
       h('div', { class: 'tabs', role: 'tablist' }, p.categories.map((x) => h('button', { role: 'tab', class: x.key === cat ? 'on' : '', 'aria-selected': x.key === cat, onclick: () => { cat = x.key; draw(); } }, x.label))),
       h('p', { class: 'muted' }, c.note),
-      h('div', { class: 'grid' }, c.plans.map((pl) => planCard(c, pl, p.currency))));
+      wanted && c.key === cat ? h('div', { class: 'banner info inline' }, 'You chose ' + c.label + ' ' + wanted + '. Pick how you would like to pay for it below.') : null,
+      h('div', { class: 'grid' }, c.plans.map((pl) => planCard(c, pl, p.currency, wanted === pl.name && c.key === cat))));
   };
   draw();
   view.replaceChildren(back('#/billing', 'Billing'), h('h1', {}, 'Order a package'),
     h('p', { class: 'muted' }, 'Choose a package and we will create your invoice. One-time packages start with a deposit, and the balance is invoiced when the work is finished. Need something different? Ask for a ', h('a', { href: '#/orders' }, 'custom order'), '.'), wrap);
 }
 
-function planCard(c, pl, cur) {
+function planCard(c, pl, cur, chosen) {
   const order = (billing, btn) => run(btn, async () => {
     const out = await post('/api/portal/orders', { category: c.key, plan: pl.name, billing });
     toast('Order created. Your invoice is ready to pay.');
     location.hash = '#/billing';
     return out;
   });
-  return h('div', { class: 'card stack' },
+  return h('div', { class: 'card stack' + (chosen ? ' chosen' : ''), id: chosen ? 'chosen-plan' : null },
     h('h3', {}, pl.name, pl.popular ? h('span', { class: 'pill', style: 'margin-left:8px' }, 'Popular') : null),
     h('p', { class: 'muted' }, pl.desc),
     h('ul', { class: 'small-note', style: 'padding-left:18px;margin:0' }, pl.features.map((f) => h('li', {}, f))),

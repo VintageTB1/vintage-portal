@@ -91,3 +91,4 @@ th{color:var(--muted);font-weight:500}
 .help-list{margin:0;padding-left:18px;display:grid;gap:8px}
 .item.locked{opacity:.85;border-style:dashed}
 .item.locked .s{color:var(--text)}
+.card.chosen{border-color:var(--silver);box-shadow:0 0 0 1px var(--silver)}

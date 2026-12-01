@@ -92,7 +92,9 @@ function showApp() {
   $('#whoName').textContent = me ? me.name || me.email : '';
   updateBanner();
   if (pendingInvite) acceptInvite();
-  route();
+  let wanted = null;
+  try { wanted = sessionStorage.getItem('va_buy'); } catch { /* ignore */ }
+  if (wanted && location.hash !== '#/order') location.hash = '#/order'; else route();
 }
 function updateBanner() {
   const b = $('#verifyBanner');
@@ -119,7 +121,7 @@ const PAGES = {
 };
 const NAV_OF = { project: 'projects', order: 'billing', form: 'forms', 'order-detail': 'orders', handover: 'handovers' };
 window.addEventListener('hashchange', () => {
-  if (/^#(verify|reset|invite)=/.test(location.hash)) start();   // an emailed link opened in a tab that is already open
+  if (/^#(verify|reset|invite)=|^#buy=/.test(location.hash)) start();   // an emailed link opened in a tab that is already open
   else if (me) route();
 });
 let routeSeq = 0;
@@ -165,6 +167,14 @@ async function dashboard(view) {
 
 /* ---------- start ---------- */
 async function start() {
+  // A "Buy" button on the main site: remember the package, clear the address, and carry on to sign-in
+  const buy = /^#buy=([a-z]+):([\w-]+)/i.exec(location.hash);
+  if (buy) {
+    try { sessionStorage.setItem('va_buy', buy[1].toLowerCase() + ':' + buy[2]); } catch { /* storage may be blocked */ }
+    history.replaceState(null, '', location.pathname);
+    window.__buyNotice = 'Sign in or create an account to order ' + cap(buy[1]) + ' ' + buy[2] + '.';
+    if (me) { location.hash = '#/order'; return; }
+  }
   // Links from emails arrive as #verify=..., #reset=... or #invite=...
   const m = /^#(verify|reset|invite)=([\w-]+)/.exec(location.hash);
   if (m) {
@@ -178,7 +188,7 @@ async function start() {
     if (me.team) { me = null; return showLogin(); }
     window.__me = me; showApp();
     if (window.__verifyNotice) toast(window.__verifyNotice);
-  } catch (e) { showLogin(window.__verifyNotice); }
-  window.__verifyNotice = null;
+  } catch (e) { showLogin(window.__verifyNotice || window.__buyNotice); }
+  window.__verifyNotice = null; window.__buyNotice = null;
 }
 start();
