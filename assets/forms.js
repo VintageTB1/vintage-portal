@@ -13,14 +13,28 @@ async function formsList(view) {
     section('Your onboarding',
       h('div', { class: 'row' }, progressBar(ob.percent, 'Onboarding progress'), h('b', {}, (ob.percent || 0) + '%')),
       h('p', { class: 'muted' }, ob.status === 'completed' ? 'All your forms are approved. Thank you.' : ob.outstanding ? ob.outstanding + ' form' + (ob.outstanding === 1 ? '' : 's') + ' still to complete. Your answers save as you go, so you can leave and come back.' : 'Start with the first form below.'),
-      out.outstandingDocs && out.outstandingDocs.length ? h('div', { class: 'banner info inline' }, 'Still needed: ' + out.outstandingDocs.map((d) => (typeof d === 'string' ? d : d.title || d.label)).join(', ')) : null)];
+      out.outstandingDocs && out.outstandingDocs.length ? h('div', { class: 'banner info inline' }, 'Still needed: ' + out.outstandingDocs.map((d) => (typeof d === 'string' ? d : d.title || d.label)).join(', ')) : null),
+    section('How the forms work',
+      h('ul', { class: 'help-list' },
+        h('li', {}, h('b', {}, 'Start with Client onboarding. '), 'Tick the services you want there, and the forms that match them open straight away.'),
+        h('li', {}, h('b', {}, 'Service forms open when they apply to you. '), 'A form for a service you have not ordered stays locked. It unlocks when you order that service or tick it in the onboarding form.'),
+        h('li', {}, h('b', {}, 'Agreements are prepared by us. '), 'We create them for you, email you, and they appear here ready to sign. You do not need to do anything until then.')))];
   for (const [g, list] of Object.entries(groups)) {
     kids.push(section(g, h('div', { class: 'list' }, list.map((f) => f.unlocked
-      ? h('a', { class: 'item', href: '#/form/' + f.key }, h('div', {}, h('div', { class: 't' }, f.no + ' ' + f.title), h('div', { class: 's' }, f.tagline + (f.note ? ' – Note from us: ' + f.note : ''))), formPill(f.status))
-      : h('div', { class: 'item', 'aria-disabled': 'true', style: 'opacity:.65' }, h('div', {}, h('div', { class: 't' }, f.no + ' ' + f.title), h('div', { class: 's' }, f.reason || 'Not available yet')), pill('off', 'Locked'))))));
+      ? h('a', { class: 'item', href: '#/form/' + f.key }, h('div', {}, h('div', { class: 't' }, f.no + ' ' + f.title), h('div', { class: 's' }, f.tagline + (f.note ? ' \u2013 Note from us: ' + f.note : ''))), formPill(f.status))
+      : lockedItem(f)))));
   }
   if (out.history && out.history.length) kids.push(section('Recent activity', h('div', { class: 'timeline' }, out.history.slice(0, 15).map((e) => h('div', {}, h('time', {}, when(e.at)), h('span', {}, e.form + ': ' + e.action + (e.detail ? ' – ' + e.detail : '')))))));
   view.replaceChildren(...kids);
+}
+
+/** A locked form: says why it is locked and what to do about it. */
+function lockedItem(f) {
+  const agreement = f.kind === 'agreement';
+  return h('div', { class: 'item locked' },
+    h('div', {}, h('div', { class: 't' }, f.no + ' ' + f.title), h('div', { class: 's' }, f.reason || 'Not available yet'),
+      agreement ? null : h('div', { class: 's' }, h('a', { href: '#/form/onboarding' }, 'Tick this service in the onboarding form'), ' or order it to open this.')),
+    pill('off', agreement ? 'We prepare this' : 'Locked until ordered'));
 }
 
 /* --- show/hide rules, the same as the server's --- */
