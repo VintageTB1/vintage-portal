@@ -1,0 +1,165 @@
+'use strict';
+/* Billing: invoices, paying by bank transfer, proof of payment, services, ordering a package. */
+
+/** Shared with the dashboard so the home page and billing page agree. */
+async function loadAccount() { return get('/api/portal/me'); }
+
+function docButtons(inv) {
+  return h('span', { class: 'row' },
+    h('button', { class: 'btn small', type: 'button', onclick: (e) => run(e.currentTarget, () => openPdf('/api/portal/invoices/' + inv.id + '/pdf', inv.id + '.pdf')) }, 'PDF'),
+    h('button', { class: 'btn small', type: 'button', onclick: (e) => run(e.currentTarget, () => download('/api/portal/invoices/' + inv.id + '/document', inv.id + '.html')) }, 'Printable page'));
+}
+
+/** The whole "pay this invoice" flow, drawn inside the container it is given. */
+async function payPanel(box, inv, me, reload) {
+  box.className = 'stack';
+  box.replaceChildren(h('p', { class: 'muted' }, 'Loading bank details...'));
+  let info;
+  try { info = await post('/api/portal/invoices/' + inv.id + '/checkout'); }
+  catch (e) { box.replaceChildren(h('div', { class: 'banner bad inline' }, errText(e), ' ', e.code === 'email_not_verified' ? h('button', { class: 'btn small', onclick: resendVerification }, 'Send a new link') : null)); return; }
+
+  const kids = [];
+  const b = info.bank || {};
+  const line = (k, v) => v ? h('div', { class: 'kv' }, h('span', { class: 'muted' }, k), h('span', { class: 'row' }, v, copyable(v, k))) : null;
+  if (!info.ready) {
+    kids.push(h('div', { class: 'banner inline' }, 'Our bank details are not published yet. We will email them to you. Please do not send money until you have them.'));
+  } else {
+    kids.push(h('div', { class: 'bank' },
+      h('h3', {}, 'Pay by bank transfer'),
+      h('p', { class: 'small-note' }, 'Send exactly ' + money(info.amount, info.currency) + ' from your bank, and put the reference below on the transfer so we can match it.'),
+      line('Amount', money(info.amount, info.currency)),
+      h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'Reference'), h('span', { class: 'row' }, h('span', { class: 'ref' }, info.reference), copyable(info.reference, 'Reference'))),
+      line('Bank', b.bankName), line('Account name', b.accountName), line('Account number', b.accountNumber), line('SWIFT / BIC', b.swift), line('Branch', b.branch),
+      b.note ? h('p', { class: 'small-note' }, b.note) : null));
+  }
+
+  // 1. say you have sent it
+  const ref = h('input', { name: 'reference', maxlength: 80, placeholder: 'Your bank’s reference or transaction number (optional)' });
+  const note = h('textarea', { name: 'note', maxlength: 300, placeholder: 'Anything we should know (optional)' });
+  const sent = h('form', { class: 'form', onsubmit: (ev) => {
+    ev.preventDefault();
+    run(ev.submitter, async () => {
+      await post('/api/portal/invoices/' + inv.id + '/transfer-sent', { reference: ref.value.trim(), note: note.value.trim() });
+      toast('Thank you. We will check our bank account and confirm.');
+      reload();
+    });
+  } }, h('h3', {}, '1. Tell us you have sent it'), field('Bank reference', ref), field('Note', note),
+    h('button', { class: 'btn primary', type: 'submit' }, 'I have sent the transfer'));
+
+  // 2. upload proof
+  const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+  const amt = h('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Amount you sent (optional)' });
+  const proofs = h('div', { class: 'stack tight' });
+  const showProofs = async () => {
+    try {
+      const out = await get('/api/portal/invoices/' + inv.id + '/proofs', { quiet401: false });
+      proofs.replaceChildren(...out.proofs.map((p) => h('div', { class: 'row' }, pill(p.status), h('span', {}, p.name + ' (' + size(p.size) + ', ' + when(p.submittedAt) + ')'), p.note ? h('span', { class: 'muted' }, 'Note: ' + p.note) : null)));
+    } catch { /* shared invoices have no proofs of your own */ }
+  };
+  const up = h('form', { class: 'form', onsubmit: (ev) => {
+    ev.preventDefault();
+    const f = file.files[0]; const bad = checkFile(f, IMG);
+    if (bad) return toast(bad, true);
+    run(ev.submitter, async () => {
+      const q = '?name=' + encodeURIComponent(f.name) + (amt.value ? '&amount=' + encodeURIComponent(amt.value) : '');
+      await request('POST', '/api/portal/invoices/' + inv.id + '/proof' + q, { file: f });
+      file.value = ''; amt.value = '';
+      toast('Proof received. Your invoice stays unpaid until we see the money.');
+      reload();
+    });
+  } }, h('h3', {}, '2. Add a photo of your receipt'), h('p', { class: 'small-note' }, 'A screenshot or photo of the transfer confirmation (JPG, PNG or WebP, 5 MB at most). It speeds up checking, but it does not mark the invoice as paid.'),
+    field('Receipt image', file), field('Amount', amt), h('button', { class: 'btn', type: 'submit' }, 'Upload proof'), proofs);
+  showProofs();
+
+  box.replaceChildren(...kids, h('div', { class: 'two' }, sent, up));
+}
+
+async function resendVerification(ev) {
+  await run(ev && ev.currentTarget, async () => { await post('/api/auth/resend-verification'); toast('A new confirmation link is on its way.'); });
+}
+
+function invoiceCard(inv, me, canPay, reload) {
+  const box = h('div');
+  const state = inv.paymentState || inv.status;
+  const owing = inv.status === 'unpaid';
+  const own = inv.client === me.id;
+  const card = h('div', { class: 'card stack' },
+    h('div', { class: 'row between' },
+      h('div', {}, h('div', { class: 't' }, inv.desc), h('div', { class: 's small-note' }, inv.id + (inv.due ? ' · due ' + day(inv.due) : '') + (inv.project ? ' · ' + (inv.project.role === 'deposit' ? 'deposit' : 'final balance') + ' of ' + money(inv.project.total, inv.currency) + ', ' + money(inv.project.remaining, inv.currency) + ' still to pay in total' : '') + (own ? '' : ' · shared by your organisation'))),
+      h('div', { class: 'row' }, h('b', {}, money(inv.amount, inv.currency)), pill(owing ? 'unpaid' : inv.status, owing ? PAY_LABEL[state] || 'Unpaid' : null))),
+    owing && state !== 'unpaid' ? h('p', { class: 'small-note' }, state === 'rejected' ? 'We could not accept your last proof. Please upload a clearer one or contact us.' : 'We have your payment notice and will confirm as soon as the money reaches our bank.') : null,
+    h('div', { class: 'row' },
+      owing && canPay ? h('button', { class: 'btn primary', type: 'button', onclick: (e) => { e.currentTarget.hidden = true; payPanel(box, inv, me, reload); } }, state === 'unpaid' ? 'Pay by bank transfer' : 'Payment details and proof') : null,
+      owing && !canPay ? h('span', { class: 'small-note' }, 'Only an administrator of your organisation can pay this.') : null,
+      docButtons(inv)),
+    box);
+  return card;
+}
+
+async function billing(view) {
+  const [acc, orgs] = await Promise.all([loadAccount(), get('/api/portal/organisation').catch(() => ({ organisations: [] }))]);
+  const me = acc.user;
+  const isAdmin = (orgs.organisations || []).some((o) => o.yourRole === 'admin');
+  const reload = () => route();
+  const canPay = (inv) => inv.client === me.id || isAdmin;
+  const open = acc.invoices.filter((i) => i.status === 'unpaid');
+  const rest = acc.invoices.filter((i) => i.status !== 'unpaid');
+  const kids = [h('div', { class: 'row between' }, h('h1', {}, 'Billing'), h('a', { class: 'btn', href: '#/order' }, 'Order a package'))];
+
+  kids.push(h('p', { class: 'muted' }, 'Payments are by bank transfer. Your invoice is only marked paid once we have confirmed the money in our bank account.'));
+
+  kids.push(section('To pay', ...(open.length ? open.map((i) => invoiceCard(i, me, canPay(i), reload)) : [empty('You have nothing to pay right now.')])));
+
+  const subs = acc.subscriptions || [];
+  kids.push(section('Monthly services', ...(subs.length ? subs.map((s) => subRow(s, me, reload)) : [empty('You have no monthly services.')])));
+
+  kids.push(section('Invoice history', rest.length ? h('div', { class: 'tablewrap' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Invoice', 'Description', 'Amount', 'Status', 'Paid', ''].map((t) => h('th', {}, t)))),
+    h('tbody', {}, rest.map((i) => h('tr', {}, h('td', {}, i.id), h('td', {}, i.desc), h('td', {}, money(i.amount, i.currency)), h('td', {}, pill(i.status)), h('td', {}, day(i.paidAt)), h('td', {}, docButtons(i))))))) : empty('Nothing here yet.')));
+
+  view.replaceChildren(...kids);
+}
+
+function subRow(s, me, reload) {
+  const isMarketing = /^Marketing /.test(s.plan);
+  const own = s.client === me.id;
+  const plans = ['Essential', 'Growth', 'Scale'];
+  const sel = h('select', { 'aria-label': 'Change plan' }, plans.map((p) => h('option', { value: p, selected: s.plan === 'Marketing ' + p }, p)));
+  return h('div', { class: 'item' },
+    h('div', {}, h('div', { class: 't' }, s.plan), h('div', { class: 's' }, money(s.amount) + ' per month' + (s.next && s.status !== 'cancelled' ? ' · next invoice ' + day(s.next) : ''))),
+    h('div', { class: 'row' }, pill(s.status),
+      own && isMarketing && s.status !== 'cancelled' ? [sel, h('button', { class: 'btn small', type: 'button', onclick: (e) => run(e.currentTarget, async () => { await patch('/api/portal/subscriptions/' + s.id, { plan: sel.value }); toast('Plan changed.'); reload(); }) }, 'Change')] : null,
+      own && s.status !== 'cancelled' ? confirmButton('Cancel service', async () => { await post('/api/portal/subscriptions/' + s.id + '/cancel'); toast('Service cancelled. No further invoices will be issued.'); reload(); }, 'danger') : null));
+}
+
+/* ---------- order a package ---------- */
+async function orderPage(view) {
+  const p = await get('/api/pricing');
+  let cat = p.categories[0].key;
+  const wrap = h('div', { class: 'stack' });
+  const draw = () => {
+    const c = p.categories.find((x) => x.key === cat);
+    wrap.replaceChildren(
+      h('div', { class: 'tabs', role: 'tablist' }, p.categories.map((x) => h('button', { role: 'tab', class: x.key === cat ? 'on' : '', 'aria-selected': x.key === cat, onclick: () => { cat = x.key; draw(); } }, x.label))),
+      h('p', { class: 'muted' }, c.note),
+      h('div', { class: 'grid' }, c.plans.map((pl) => planCard(c, pl, p.currency))));
+  };
+  draw();
+  view.replaceChildren(back('#/billing', 'Billing'), h('h1', {}, 'Order a package'),
+    h('p', { class: 'muted' }, 'Choose a package and we will create your invoice. One-time packages start with a deposit, and the balance is invoiced when the work is finished. Need something different? Ask for a ', h('a', { href: '#/orders' }, 'custom order'), '.'), wrap);
+}
+
+function planCard(c, pl, cur) {
+  const order = (billing, btn) => run(btn, async () => {
+    const out = await post('/api/portal/orders', { category: c.key, plan: pl.name, billing });
+    toast('Order created. Your invoice is ready to pay.');
+    location.hash = '#/billing';
+    return out;
+  });
+  return h('div', { class: 'card stack' },
+    h('h3', {}, pl.name, pl.popular ? h('span', { class: 'pill', style: 'margin-left:8px' }, 'Popular') : null),
+    h('p', { class: 'muted' }, pl.desc),
+    h('ul', { class: 'small-note', style: 'padding-left:18px;margin:0' }, pl.features.map((f) => h('li', {}, f))),
+    pl.once != null ? h('button', { class: 'btn primary', type: 'button', onclick: (e) => order('once', e.currentTarget) }, 'Order once, ' + money(pl.once, cur)) : null,
+    pl.month != null ? h('button', { class: 'btn', type: 'button', onclick: (e) => order('month', e.currentTarget) }, (pl.once != null ? 'Add monthly care, ' : 'Start monthly, ') + money(pl.month, cur) + '/month') : null);
+}

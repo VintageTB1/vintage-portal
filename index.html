@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://api.vintageadvertising.online; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Vintage Advertising | Client portal</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e0f12'/%3E%3Ctext x='32' y='42' font-family='Georgia,serif' font-size='28' text-anchor='middle' fill='%23c9ccd4'%3EVA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+
+<!-- signed-out screens: one card, switched by app.js -->
+<div id="auth" class="auth" hidden>
+  <div class="card auth-card">
+    <div class="brand">VINTAGE <span>ADVERTISING</span></div>
+    <h1 id="authTitle">Client portal</h1>
+    <div id="authBody"></div>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">VINTAGE <span>ADVERTISING</span></div>
+    <button id="menuBtn" class="btn small menu-btn" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" aria-label="Portal">
+      <a href="#/dashboard" data-r="dashboard">Home</a>
+      <a href="#/projects" data-r="projects">Projects</a>
+      <a href="#/billing" data-r="billing">Billing</a>
+      <a href="#/forms" data-r="forms">Forms</a>
+      <a href="#/orders" data-r="orders">Custom orders</a>
+      <a href="#/handovers" data-r="handovers">Handover</a>
+      <a href="#/team" data-r="team">Team</a>
+      <a href="#/account" data-r="account">Account</a>
+    </nav>
+    <div class="who"><span id="whoName" class="muted"></span> <button id="logout" class="btn small">Sign out</button></div>
+  </header>
+  <div id="verifyBanner" class="banner" hidden></div>
+  <main id="view" tabindex="-1"></main>
+  <footer class="foot small-note">Payments are by bank transfer only. Questions? Reply to any email from us or message your project.</footer>
+</div>
+
+<script src="config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/billing.js"></script>
+<script src="assets/projects.js"></script>
+<script src="assets/forms.js"></script>
+<script src="assets/orders.js"></script>
+<script src="assets/handover.js"></script>
+<script src="assets/account.js"></script>
+<script src="assets/main.js"></script>
+</body>
+</html>
