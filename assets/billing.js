@@ -97,7 +97,7 @@ function invoiceCard(inv, me, canPay, reload) {
 }
 
 async function billing(view) {
-  const [acc, orgs, rf] = await Promise.all([loadAccount(), get('/api/portal/organisation').catch(() => ({ organisations: [] })), get('/api/portal/refunds').catch(() => ({ refunds: [] }))]);
+  const [acc, orgs, rf, us] = await Promise.all([loadAccount(), get('/api/portal/organisation').catch(() => ({ organisations: [] })), get('/api/portal/refunds').catch(() => ({ refunds: [] })), get('/api/portal/usage').catch(() => ({ chatbots: [] }))]);
   const refunds = rf.refunds || [];
   const openRefund = (id) => refunds.some((r) => r.invoice === id && ['requested', 'under_review', 'approved'].includes(r.status));
   const me = acc.user;
@@ -114,6 +114,8 @@ async function billing(view) {
 
   const subs = acc.subscriptions || [];
   kids.push(section('Monthly services', ...(subs.length ? subs.map((s) => subRow(s, me, reload)) : [empty('You have no monthly services.')])));
+
+  if ((us.chatbots || []).length) kids.push(usageSection(us));
 
   kids.push(section('Invoice history', rest.length ? h('div', { class: 'tablewrap' }, h('table', {},
     h('thead', {}, h('tr', {}, ['Invoice', 'Description', 'Amount', 'Status', 'Paid', ''].map((t) => h('th', {}, t)))),
@@ -202,4 +204,14 @@ function refundRow(r, reload) {
       detail ? h('div', { class: 's' }, detail) : null, r.decisionNote ? h('div', { class: 's small-note' }, 'Note from us: ' + r.decisionNote) : null),
     h('div', { class: 'row' }, h('span', { class: 'pill ' + (REFUND_TONE[r.status] || '') }, REFUND_LABEL[r.status] || cap(r.status)),
       ['requested', 'under_review'].includes(r.status) ? confirmButton('Withdraw', async () => { await post('/api/portal/refunds/' + r.id + '/withdraw'); toast('Request withdrawn.'); reload(); }) : null));
+}
+
+function usageSection(us) {
+  const monthName = (p) => new Date(p + '-01T00:00:00Z').toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return section('Chatbot conversations',
+    h('p', { class: 'small-note' }, `Your care plan includes a number of conversations each month. A conversation is one visitor chat session, however many messages it has. Extra conversations are billed at ${money(us.blockCents / 100, 'USD')} per ${us.block}, after the month has finished.`),
+    ...us.chatbots.map((c) => h('div', { class: 'stack' }, h('strong', {}, c.plan), h('p', { class: 'small-note' }, `${c.included.toLocaleString()} conversations included each month`),
+      c.months.length ? h('div', { class: 'tablewrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['Month', 'Conversations', 'Extra', 'Extra cost', 'Invoice'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, c.months.map((m) => h('tr', {}, h('td', {}, monthName(m.period)), h('td', {}, String(m.conversations)), h('td', {}, String(m.extra || 0)), h('td', {}, m.overageCents ? money(m.overageCents / 100, 'USD') : '-'), h('td', {}, m.invoice || (m.overageCents ? 'Not yet invoiced' : '-'))))))) : empty('No counts recorded yet.'))));
 }
