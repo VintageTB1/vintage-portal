@@ -97,7 +97,9 @@ function invoiceCard(inv, me, canPay, reload) {
 }
 
 async function billing(view) {
-  const [acc, orgs] = await Promise.all([loadAccount(), get('/api/portal/organisation').catch(() => ({ organisations: [] }))]);
+  const [acc, orgs, rf] = await Promise.all([loadAccount(), get('/api/portal/organisation').catch(() => ({ organisations: [] })), get('/api/portal/refunds').catch(() => ({ refunds: [] }))]);
+  const refunds = rf.refunds || [];
+  const openRefund = (id) => refunds.some((r) => r.invoice === id && ['requested', 'under_review', 'approved'].includes(r.status));
   const me = acc.user;
   const isAdmin = (orgs.organisations || []).some((o) => o.yourRole === 'admin');
   const reload = () => route();
@@ -115,7 +117,9 @@ async function billing(view) {
 
   kids.push(section('Invoice history', rest.length ? h('div', { class: 'tablewrap' }, h('table', {},
     h('thead', {}, h('tr', {}, ['Invoice', 'Description', 'Amount', 'Status', 'Paid', ''].map((t) => h('th', {}, t)))),
-    h('tbody', {}, rest.map((i) => h('tr', {}, h('td', {}, i.id), h('td', {}, i.desc), h('td', {}, money(i.amount, i.currency)), h('td', {}, pill(i.status)), h('td', {}, day(i.paidAt)), h('td', {}, docButtons(i))))))) : empty('Nothing here yet.')));
+    h('tbody', {}, rest.map((i) => h('tr', {}, h('td', {}, i.id), h('td', {}, i.desc), h('td', {}, money(i.amount, i.currency)), h('td', {}, pill(i.status)), h('td', {}, day(i.paidAt)), h('td', {}, docButtons(i), i.status === 'paid' && canPay(i) && !openRefund(i.id) ? refundControl(i, reload) : null)))))) : empty('Nothing here yet.')));
+
+  if (refunds.length) kids.push(section('Refund requests', h('p', { class: 'small-note' }, 'Approved refunds are paid by bank transfer within 1 to 2 working days of approval. We email you at each step.'), ...refunds.map((r) => refundRow(r, reload))));
 
   view.replaceChildren(...kids);
 }
@@ -165,4 +169,37 @@ function planCard(c, pl, cur, chosen) {
     h('ul', { class: 'small-note', style: 'padding-left:18px;margin:0' }, pl.features.map((f) => h('li', {}, f))),
     pl.once != null ? h('button', { class: 'btn primary', type: 'button', onclick: (e) => order('once', e.currentTarget) }, 'Order once, ' + money(pl.once, cur)) : null,
     pl.month != null ? h('button', { class: 'btn', type: 'button', onclick: (e) => order('month', e.currentTarget) }, (pl.once != null ? 'Add monthly care, ' : 'Start monthly, ') + money(pl.month, cur) + '/month') : null);
+}
+
+/* ---------- refunds ---------- */
+const REFUND_LABEL = { requested: 'Request received', under_review: 'Being reviewed', approved: 'Approved, payment on its way', paid: 'Refund sent', rejected: 'Not approved', withdrawn: 'Withdrawn' };
+const REFUND_TONE = { requested: 'info', under_review: 'info', approved: 'ok', paid: 'ok', rejected: 'bad', withdrawn: 'off' };
+
+/** "Ask for a refund" on a paid invoice: a short form, nothing is sent until the client presses the button. */
+function refundControl(inv, reload) {
+  const wrap = h('span', { class: 'stack tight' });
+  const start = () => {
+    const why = h('textarea', { maxlength: 1000, required: true, placeholder: 'Tell us why you are asking for a refund' });
+    wrap.replaceChildren(h('form', { class: 'form', onsubmit: (ev) => {
+      ev.preventDefault();
+      if (why.value.trim().length < 5) return toast('Please tell us why, in a few words.', true);
+      run(ev.submitter, async () => { await post('/api/portal/invoices/' + inv.id + '/refund-request', { reason: why.value.trim() }); toast('Request sent. We will review it and email you.'); reload(); });
+    } },
+      h('p', { class: 'small-note' }, 'How much comes back depends on how far the work has got. Before work starts, we refund your deposit less a 20% hold-back. Read the ', h('a', { href: 'https://vintageadvertising.online/refund-policy/', target: '_blank', rel: 'noopener' }, 'refund policy'), '. Monthly plan fees for a month already paid are not refunded.'),
+      field('Reason', why), h('div', { class: 'row' }, h('button', { class: 'btn primary small', type: 'submit' }, 'Send request'), h('button', { class: 'btn small', type: 'button', onclick: reset }, 'Cancel'))));
+  };
+  const reset = () => wrap.replaceChildren(h('button', { class: 'btn small', type: 'button', onclick: start }, 'Ask for a refund'));
+  reset();
+  return wrap;
+}
+
+function refundRow(r, reload) {
+  const money$ = (c) => money(c / 100, r.currency);
+  const detail = r.status === 'approved' ? 'Approved for ' + money$(r.approvedCents) + (r.dueBy ? '. We will send it by ' + day(r.dueBy) + '.' : '.')
+    : r.status === 'paid' ? money$(r.approvedCents) + ' sent on ' + day(r.sentAt) + '.' : r.status === 'rejected' ? 'We were not able to approve this.' : '';
+  return h('div', { class: 'item' },
+    h('div', {}, h('div', { class: 't' }, r.invoice + ' · ' + r.description), h('div', { class: 's' }, 'Asked ' + day(r.requestedAt) + ' · ' + money$(r.invoiceCents) + ' paid'),
+      detail ? h('div', { class: 's' }, detail) : null, r.decisionNote ? h('div', { class: 's small-note' }, 'Note from us: ' + r.decisionNote) : null),
+    h('div', { class: 'row' }, h('span', { class: 'pill ' + (REFUND_TONE[r.status] || '') }, REFUND_LABEL[r.status] || cap(r.status)),
+      ['requested', 'under_review'].includes(r.status) ? confirmButton('Withdraw', async () => { await post('/api/portal/refunds/' + r.id + '/withdraw'); toast('Request withdrawn.'); reload(); }) : null));
 }
