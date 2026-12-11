@@ -156,7 +156,8 @@ async function dashboard(view) {
   const hos = await get('/api/portal/handovers').catch(() => ({ handovers: [] }));
   for (const x of hos.handovers.filter((y) => y.needsYou)) todo.push({ text: x.title + ': ' + x.statusLabel, href: '#/handover/' + x.id });
   const first = (me && me.name || '').split(' ')[0];
-  view.replaceChildren(h('h1', {}, first ? 'Welcome, ' + first : 'Welcome'),
+  view.replaceChildren(
+    h('section', { class: 'card hero' }, h('div', { class: 'eyebrow' }, 'Client portal'), h('h1', {}, first ? 'Welcome back, ' + first : 'Welcome back'), h('p', {}, todo.length ? 'You have ' + todo.length + (todo.length === 1 ? ' thing' : ' things') + ' waiting for you.' : 'Everything is up to date.')),
     section('What needs you', todo.length ? h('div', { class: 'list' }, todo.map((t) => h('div', { class: 'action' }, h('span', {}, t.text), h('a', { class: 'btn small primary', href: t.href }, 'Open')))) : empty('You are all caught up. Nothing needs your attention right now.')),
     h('div', { class: 'grid' },
       h('a', { class: 'card stat', href: '#/projects', style: 'text-decoration:none;color:inherit' }, h('b', {}, projs.projects.length), h('span', {}, 'Projects')),

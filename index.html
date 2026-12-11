@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://api.vintageadvertising.online; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Client Portal | Vintage Advertising</title>
 <meta name="description" content="Your projects, billing and forms in one place. Sign in to your Vintage Advertising client portal.">
-<meta name="theme-color" content="#100F0E">
+<meta name="theme-color" content="#F6F1E8">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Vintage Advertising">
 <meta property="og:title" content="Client Portal | Vintage Advertising">
@@ -43,8 +43,8 @@
   </div>
 </div>
 
-<div id="app" hidden>
-  <header class="top">
+<div id="app" class="shell" hidden>
+  <aside class="side">
     <div class="brand">VINTAGE <span>ADVERTISING</span></div>
     <button id="menuBtn" class="btn small menu-btn" aria-expanded="false" aria-controls="nav">Menu</button>
     <nav id="nav" aria-label="Portal">
@@ -58,10 +58,12 @@
       <a href="#/account" data-r="account">Account</a>
     </nav>
     <div class="who"><span id="whoName" class="muted"></span> <button id="logout" class="btn small">Sign out</button></div>
-  </header>
-  <div id="verifyBanner" class="banner" hidden></div>
-  <main id="view" tabindex="-1"></main>
-  <footer class="foot small-note">Payments are by bank transfer only. Questions? Reply to any email from us or message your project.</footer>
+  </aside>
+  <div class="content">
+    <div id="verifyBanner" class="banner" hidden></div>
+    <main id="view" tabindex="-1"></main>
+    <footer class="foot small-note">Payments are by bank transfer only. Questions? Reply to any email from us or message your project.</footer>
+  </div>
 </div>
 
 <script src="config.js"></script>
