@@ -155,7 +155,7 @@ async function orderPage(view) {
   };
   draw();
   view.replaceChildren(back('#/billing', 'Billing'), h('h1', {}, 'Order a package'),
-    h('p', { class: 'muted' }, 'Choose a package and we will create your invoice. One-time packages start with a deposit, and the balance is invoiced when the work is finished. Need something different? Ask for a ', h('a', { href: '#/orders' }, 'custom order'), '.'), wrap);
+    h('p', { class: 'muted' }, 'Choose a package and we will create your invoice. One-time packages start with a deposit, and the balance is invoiced when the work is finished. By ordering you accept our ', h('a', { href: 'https://vintageadvertising.online/terms-and-conditions/', target: '_blank', rel: 'noopener' }, 'terms'), '. Need something different? Ask for a ', h('a', { href: '#/orders' }, 'custom order'), '.'), wrap);
 }
 
 function planCard(c, pl, cur, chosen) {
