@@ -48,14 +48,20 @@
     <div class="brand">VINTAGE <span>ADVERTISING</span></div>
     <button id="menuBtn" class="btn small menu-btn" aria-expanded="false" aria-controls="nav">Menu</button>
     <nav id="nav" aria-label="Portal">
-      <a href="#/dashboard" data-r="dashboard">Home</a>
-      <a href="#/projects" data-r="projects">Projects</a>
-      <a href="#/billing" data-r="billing">Billing</a>
-      <a href="#/forms" data-r="forms">Forms</a>
-      <a href="#/orders" data-r="orders">Custom orders</a>
-      <a href="#/handovers" data-r="handovers">Handover</a>
-      <a href="#/team" data-r="team">Team</a>
-      <a href="#/account" data-r="account">Account</a>
+      <details class="nav-grp" open><summary>Home</summary>
+        <a href="#/dashboard" data-r="dashboard">Home</a>
+      </details>
+      <details class="nav-grp"><summary>My work</summary>
+        <a href="#/projects" data-r="projects">Projects</a>
+        <a href="#/forms" data-r="forms">Forms</a>
+        <a href="#/handovers" data-r="handovers">Handover</a>
+        <a href="#/orders" data-r="orders">Custom orders</a>
+      </details>
+      <details class="nav-grp"><summary>Billing and account</summary>
+        <a href="#/billing" data-r="billing">Billing</a>
+        <a href="#/team" data-r="team">Team</a>
+        <a href="#/account" data-r="account">Account</a>
+      </details>
     </nav>
     <div class="who"><span id="whoName" class="muted"></span> <button id="logout" class="btn small">Sign out</button></div>
   </aside>

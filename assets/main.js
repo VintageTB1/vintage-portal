@@ -130,6 +130,7 @@ function route() {
   const r = PAGES[name] ? name : 'dashboard';
   const nav = NAV_OF[r] || r;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === nav));
+  document.querySelector('#nav a.on')?.closest('details')?.setAttribute('open', '');
   $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
   const view = $('#view'); const seq = ++routeSeq;
   view.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Loading...'));
