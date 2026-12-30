@@ -95,3 +95,10 @@ tbody tr:hover td{background:var(--panel2)}
   h1{font-size:32px}
 }
 .content .banner.inline,.content #view .banner{margin:0}
+
+/* grouped menu */
+#nav .nav-grp summary{cursor:pointer;list-style:none;padding:11px 10px;font-weight:600;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+#nav .nav-grp summary::-webkit-details-marker{display:none}
+#nav .nav-grp summary::after{content:"+";opacity:.6}
+#nav .nav-grp[open] summary::after{content:"\2212"}
+#nav .nav-grp a{padding-left:20px}
